@@ -1,0 +1,27 @@
+test_action_isolation_and_atomic_rejection (test_domain.HomePanelTests.test_action_isolation_and_atomic_rejection) ... ok
+test_close_only_after_recovery_and_owner_check (test_domain.HomePanelTests.test_close_only_after_recovery_and_owner_check) ... ok
+test_delivery_states_do_not_acknowledge (test_domain.HomePanelTests.test_delivery_states_do_not_acknowledge) ... ok
+test_h01_local_even_in_maintenance (test_domain.HomePanelTests.test_h01_local_even_in_maintenance) ... ok
+test_h02_open_escalate_replay (test_domain.HomePanelTests.test_h02_open_escalate_replay) ... ok
+test_h03_motion_recorded_separately (test_domain.HomePanelTests.test_h03_motion_recorded_separately) ... ok
+test_h05_closed_digest_only (test_domain.HomePanelTests.test_h05_closed_digest_only) ... ok
+test_h05_local_panel_and_recovery (test_domain.HomePanelTests.test_h05_local_panel_and_recovery) ... ok
+test_h05_recovery_after_timeout (test_domain.HomePanelTests.test_h05_recovery_after_timeout) ... ok
+test_h06_recipients_clock_and_times (test_domain.HomePanelTests.test_h06_recipients_clock_and_times) ... ok
+test_p2_reminder_and_ack_invalidated_on_escalation (test_domain.HomePanelTests.test_p2_reminder_and_ack_invalidated_on_escalation) ... ok
+test_visible_controls_match_contract (test_domain.HomePanelTests.test_visible_controls_match_contract) ... ok
+test_window_boundaries_and_conflict (test_domain.HomePanelTests.test_window_boundaries_and_conflict) ... ok
+test_A01_scope_and_revocation (test_http.HTTP.test_A01_scope_and_revocation) ... ok
+test_A02_untrusted_instruction_is_not_an_action (test_http.HTTP.test_A02_untrusted_instruction_is_not_an_action) ... ok
+test_A03_malformed_output_and_invented_source (test_http.HTTP.test_A03_malformed_output_and_invented_source) ... ok
+test_A04_local_result_without_openai (test_http.HTTP.test_A04_local_result_without_openai) ... ok
+test_A06_retry_after_lost_reply_and_version_conflict (test_http.HTTP.test_A06_retry_after_lost_reply_and_version_conflict) ... ok
+test_atomic_transaction_rolls_back_after_fault (test_http.HTTP.test_atomic_transaction_rolls_back_after_fault) ... ok
+test_backup_copy (test_http.HTTP.test_backup_copy) ... ok
+test_contract (test_http.HTTP.test_contract) ... ok
+test_from_ui_button_to_audit_and_restart (test_http.HTTP.test_from_ui_button_to_audit_and_restart) ... ok
+test_host_origin_and_size (test_http.HTTP.test_host_origin_and_size) ... ok
+test_reject_foreign_audit_or_ledger_on_restore (test_http.HTTP.test_reject_foreign_audit_or_ledger_on_restore) ... ok
+Ran 24 tests in 0.736s
+OK
+home PASS P1 · Закрыт 360/1280, recovery, diagnostics, 0 external page requests
