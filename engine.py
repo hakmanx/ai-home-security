@@ -213,7 +213,9 @@ class Store:
         # Never log submitted answers, untrusted text, session values or prompts.
         opname = "attempt" if action.startswith("answer_") else action
         rule = None
-        if action == "late_motion":
+        if action in ("mqtt_live", "mqtt_replay"):
+            rule = "Д-01 · H08 · " + state["mqtt"]["status"]
+        elif action == "late_motion":
             rule = "Д3 · 45 с вне окна 30 с · движение отдельно, дверь P2"
         elif "water-01" in state["events"] and action in {"water", "ack", "normal", "verify", "close"}:
             rule = "Д2 · " + domain.view(state)["heading"] + " · " + (

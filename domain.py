@@ -87,6 +87,34 @@ def _receive(state, key, offset):
     _deliver(state, "Повышение" if key == "motion-01" else "Открытие")
 
 
+MQTT_TOPIC = "demo/door/contact"
+MQTT_MAX_AGE = 120  # Synthetic seconds, local to the example.
+
+
+def mqtt_door(state, topic, event_id, at, received, retained):
+    """One synthetic contact, one episode. Time is relative to ORIGIN."""
+    if (topic != MQTT_TOPIC or not isinstance(event_id, str) or not event_id.strip()
+            or type(at) is not int or type(received) is not int or type(retained) is not bool
+            or not 0 <= at <= received):
+        raise ValueError("Недопустимое сообщение DEMO")
+    seen = state.get("mqtt", {}).get("seen", {})
+    age = received - at
+    if event_id in seen:
+        if seen[event_id] != at:
+            raise ValueError("Конфликт времени для того же ID")
+        status = "Повтор пропущен. Новых тревог и попыток доставки нет."
+    elif retained or age > MQTT_MAX_AGE:
+        status = "Только история. Тревога не создана."
+    else:
+        if state["events"]:
+            raise ValueError("Уже есть эпизод")
+        state["now"] = at
+        _receive(state, "door-01", at)
+        status = "Новый сигнал двери. Открыт один инцидент P2."
+    state["mqtt"] = dict(topic=topic, seen={**seen, event_id: at}, last=event_id,
+                         received=received, retained=retained, status=status)
+
+
 def _wait(state):
     schedule = [(60, PRIMARY), (180, BACKUP)] if state["level"] == "P1" else [(900, PRIMARY)]
     # An unrelated observation must not move the active incident's deadline.
@@ -103,7 +131,8 @@ def _actions(state):
     network = ("offline", "Имитировать обрыв связи") if state["online"] else ("restore", "Вернуть связь")
     if not ev:
         return [
-            ("start", "Проверить доставку"), ("water", "Протечка воды"), network, ("smoke", "Дым при обслуживании"),
+            ("start", "Проверить доставку"), ("water", "Протечка воды"),
+            ("mqtt_live", "Сигнал двери MQTT"), network, ("smoke", "Дым при обслуживании"),
         ]
     if state["details"]:
         actions = [("back", "К инциденту")]
@@ -137,6 +166,8 @@ def _actions(state):
         actions.append(("duplicate", "Повторить сигнал"))
     if not state["online"] or not state["closed"]:
         actions.append(network)
+    if "mqtt" in state:
+        actions.append(("mqtt_replay", "Повторить старое MQTT-сообщение"))
     actions.append(("details", "Показать события"))
     return actions
 
@@ -147,6 +178,9 @@ def apply(state, action):
     state["note"] = ""
     if action in ("start", "smoke", "water"):
         _receive(state, {"start": "door-01", "smoke": "smoke-01", "water": "water-01"}[action], 0)
+    elif action in ("mqtt_live", "mqtt_replay"):
+        replay = action == "mqtt_replay"
+        mqtt_door(state, MQTT_TOPIC, "contact-01", 0, 3600 if replay else 0, replay)
     elif action in ("motion", "late_motion"):
         _receive(state, "motion-01", 8 if action == "motion" else 45)
     elif action == "duplicate":
@@ -264,6 +298,17 @@ def view(state):
                     f"{_time(row['at'])} · {row['recipient']} · {row['reason']} · {row['status']}"
                     f" · сигнал {_time(row['origin'])}",
                 ])
+    if "mqtt" in state:
+        mqtt = state["mqtt"]
+        key = mqtt["last"]
+        at = mqtt["seen"][key]
+        kind = "Сохранённое" if mqtt["retained"] else "Текущее"
+        facts[0:0] = [
+            ["MQTT · имитатор", mqtt["status"]],
+            ["Тема и ID", f"{mqtt['topic']} · {key}"],
+            ["Исходное время", f"{_time(at)} UTC+03 · {kind} · возраст при приёме {mqtt['received'] - at} с"],
+            ["История", f"Уникальных сообщений — {len(mqtt['seen'])} · попыток доставки — {len(state['attempts'])}"],
+        ]
     if state["note"]:
         facts.insert(0, ["Последнее действие", state["note"]])
     return {

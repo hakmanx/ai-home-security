@@ -24,3 +24,7 @@ test-a06:
 .PHONY: test-home
 test-home:
 	@$(PYTHON) -m unittest -v test_home test_domain.HomePanelTests.test_window_boundaries_and_conflict test_domain.HomePanelTests.test_h03_motion_recorded_separately
+
+.PHONY: test-mqtt
+test-mqtt:
+	@$(PYTHON) -m unittest -v test_mqtt
