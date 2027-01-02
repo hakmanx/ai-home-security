@@ -25,7 +25,8 @@ def service(root):
         make(root, "stop-demo")
 
 
-def exercise(root, screenshot=None):
+@contextmanager
+def local_browser(root):
     for path in ("module.json", "run.py", "engine.py", "retention.py", "outbox.py", "domain.py", "Makefile"):
         shutil.copyfile(BASE / path, root / path)
     shutil.copytree(BASE / "web", root / "web")
@@ -55,6 +56,14 @@ def exercise(root, screenshot=None):
             expect(page.locator("#waiting")).to_be_hidden()
             expect(page.locator("#warning")).to_be_hidden()
 
+        yield url, page, click
+        assert not errors, errors
+        print("Chromium", browser.version)
+        browser.close()
+
+
+def exercise(root, screenshot=None):
+    with local_browser(root) as (url, page, click):
         heading = page.locator("#heading")
         facts = page.locator("#facts")
         close = page.locator('[data-action="close"]')
@@ -95,9 +104,7 @@ def exercise(root, screenshot=None):
             click("Журнал")
             expect(page.locator("#events")).to_contain_text("движение отдельно")
             expect(page.locator("#events")).to_contain_text("Принят в работу · датчик активен")
-            assert not errors, errors
-            print("H03 H07 PASS", browser.version, "1180 / 360")
-        browser.close()
+    print("H03 H07 PASS 1180 / 360")
 
 
 if __name__ == "__main__":
