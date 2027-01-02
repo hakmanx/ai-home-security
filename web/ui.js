@@ -2,6 +2,7 @@
 const $ = id => document.getElementById(id);
 let session, resource, current, busy = false, report, lastSync;
 const operations = {
+  mqtt_live:"Сигнал двери MQTT", mqtt_replay:"Повтор сохранённого MQTT-сообщения",
   export:"Подготовить выгрузку",
   start:"Начало сценария", reset:"Начать заново", denied:"Отказ в доступе или действии",
   ai_offline:"Отключить имитатор", ai_mock:"Включить имитатор", ai_invalid:"Неверный формат",
