@@ -215,6 +215,8 @@ class Store:
         rule = None
         if action in ("mqtt_live", "mqtt_replay"):
             rule = "Д-01 · H08 · " + state["mqtt"]["status"]
+        elif action in ("mask_test", "mask_off"):
+            rule = "Д-01 · H04 · маска v1 · " + domain.view(state)["heading"]
         elif action == "late_motion":
             rule = "Д3 · 45 с вне окна 30 с · движение отдельно, дверь P2"
         elif "water-01" in state["events"] and action in {"water", "ack", "normal", "verify", "close"}:

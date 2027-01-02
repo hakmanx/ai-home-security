@@ -2,6 +2,7 @@
 const $ = id => document.getElementById(id);
 let session, resource, current, busy = false, report, lastSync;
 const operations = {
+  mask_test:"Проверка маски", mask_off:"Проверка с отключённой маской",
   mqtt_live:"Сигнал двери MQTT", mqtt_replay:"Повтор сохранённого MQTT-сообщения",
   export:"Подготовить выгрузку",
   start:"Начало сценария", reset:"Начать заново", denied:"Отказ в доступе или действии",
@@ -40,7 +41,18 @@ function node(tag, value) {
 function pairs(id, items, label, value) {
   $(id).replaceChildren(...items.map(([a, b]) => {
     const row = document.createElement("div");
-    row.append(node(label, a), node(value, b));
+    const content = node(value, b);
+    if (id === "facts" && a === "Локальный кадр") {
+      content.className = "raster";
+      content.setAttribute("role", "img");
+      content.setAttribute("aria-label", "Маска закрывает центральные четыре столбца двух средних строк");
+      content.replaceChildren(...Array.from(b.replaceAll("\n", ""), pixel => {
+        const cell = document.createElement("span");
+        cell.className = pixel === "#" ? "masked" : "tone" + pixel;
+        return cell;
+      }));
+    }
+    row.append(node(label, a), content);
     return row;
   }));
 }
