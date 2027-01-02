@@ -74,6 +74,8 @@ def _receive(state, key, offset):
             return
     elif key == "door-01":
         _record(state, key, "Открыта входная дверь")
+    elif key == "water-01":
+        _record(state, key, "Датчик воды в учебной зоне активен")
     elif key == "smoke-01":
         _record(state, key, "Сигнал дыма в прихожей")
     else:
@@ -87,7 +89,8 @@ def _receive(state, key, offset):
 
 def _wait(state):
     schedule = [(60, PRIMARY), (180, BACKUP)] if state["level"] == "P1" else [(900, PRIMARY)]
-    start = state["now"]
+    # An unrelated observation must not move the active incident's deadline.
+    start = state["events"][state["evidence"][-1]]["at"]
     for delay, recipient in schedule:
         state["now"] = start + delay
         _deliver(state, "Напоминание", recipient)
@@ -100,7 +103,7 @@ def _actions(state):
     network = ("offline", "Имитировать обрыв связи") if state["online"] else ("restore", "Вернуть связь")
     if not ev:
         return [
-            ("start", "Проверить доставку"), network, ("smoke", "Дым при обслуживании"),
+            ("start", "Проверить доставку"), ("water", "Протечка воды"), network, ("smoke", "Дым при обслуживании"),
         ]
     if state["details"]:
         actions = [("back", "К инциденту")]
@@ -118,10 +121,13 @@ def _actions(state):
         if not state["ack"]:
             actions.append(("ack", "Увидел"))
             if "timeout" not in ev and "normal" not in ev:
-                actions.append(("wait", "Пропустить 3 мин" if state["level"] == "P1" else "Пропустить 15 мин"))
+                label = "Пропустить 3 мин" if state["level"] == "P1" else "До напоминания P2"
+                actions.append(("wait", label))
         else:
             if "normal" not in ev:
                 label = "Датчик в норме" if "smoke-01" in ev else "Контакт закрыт"
+                if "water-01" in ev:
+                    label = "Имитировать сухой датчик"
                 actions.append(("normal", label))
             elif "verified" not in ev:
                 actions.append(("verify", "Получить проверку владельца"))
@@ -139,8 +145,8 @@ def apply(state, action):
     if not isinstance(action, str) or action not in dict(_actions(state)):
         raise ValueError("Действие недоступно на этом шаге")
     state["note"] = ""
-    if action in ("start", "smoke"):
-        _receive(state, "door-01" if action == "start" else "smoke-01", 0)
+    if action in ("start", "smoke", "water"):
+        _receive(state, {"start": "door-01", "smoke": "smoke-01", "water": "water-01"}[action], 0)
     elif action in ("motion", "late_motion"):
         _receive(state, "motion-01", 8 if action == "motion" else 45)
     elif action == "duplicate":
@@ -156,7 +162,10 @@ def apply(state, action):
         state["ack"] = True
         _record(state, "ack-" + state["level"], "Оператор увидел тревогу")
     elif action == "normal":
-        _record(state, "normal", "Извещатель в норме" if "smoke-01" in state["events"] else "Контакт двери закрыт")
+        description = "Извещатель в норме" if "smoke-01" in state["events"] else "Контакт двери закрыт"
+        if "water-01" in state["events"]:
+            description = "Датчик воды сухой"
+        _record(state, "normal", description)
     elif action == "verify":
         _record(state, "verified", "Получена проверка владельца DEMO")
     elif action == "close":
@@ -180,6 +189,10 @@ def _incident(state):
     if "normal" in ev:
         return "Условие исчезло", ("Проверка владельца получена." if "verified" in ev
                                    else "Требуется проверка владельца.")
+    if "water-01" in ev:
+        if state["ack"]:
+            return "Принят в работу", "Датчик воды активен. Причина открыта, напоминания остановлены."
+        return "Открыт", "Обнаружена вода. Локальная тревога P1 активна без ожидания камеры."
     if state["ack"]:
         return "Принят в работу", "Напоминания остановлены. Причина остаётся активной."
     if smoke:
@@ -205,10 +218,10 @@ def view(state):
         ["В очереди", str(queued)],
     ]
     if not ev:
-        heading = "Дверь и датчик движения"
-        summary = "Проверьте доставку тревоги на двух вымышленных датчиках. Затем выберите задержку движения."
+        heading = "Дверь, движение и вода"
+        summary = "Выберите проверку двери с движением, протечку или дым. Все сигналы вымышлены."
         facts = [
-            ["Режим", "Вне дома · прихожая"],
+            ["Правило Д2", "Вода даёт P1. Для закрытия нужны сухое показание и проверка владельца."],
             ["Правило Д3", "Открытие двери даёт P2, движение внутри за 30 с повышает до P1."],
             ["Маршруты", "Локальная панель и два имитатора. Реальных сообщений нет."],
         ]
@@ -216,14 +229,29 @@ def view(state):
         status, summary = _incident(state)
         heading = f"{level} · {status}"
         smoke = "smoke-01" in ev
+        water = "water-01" in ev
+        zone = "Д1 · Обслуживание · прихожая" if smoke else "Д3 · Вне дома · прихожая"
+        if water:
+            zone = "Д2 · Любой режим · учебная зона"
         latest = state["attempts"][-1]
         facts = [
-            ["Инцидент H-01", ("Д1 · Обслуживание" if smoke else "Д3 · Вне дома") + " · прихожая"],
+            ["Инцидент H-01", zone],
             ["Локальная панель", f"{_time(latest['origin'])} UTC+03 · {level} · {status}"],
             ["Основания", " · ".join(ev[key]["description"] for key in state["evidence"])],
             ["Последняя попытка", f"{latest['recipient']} · {latest['reason']} · {latest['status']}"],
             ["Ограничения", "Видео отсутствует. Утверждённой памятки нет. Все каналы имитируются."],
         ]
+        if water:
+            facts[2:2] = [
+                ["Датчик воды", "Сухой" if "normal" in ev else "Активен"],
+                ["Проверка владельца", "Получена в DEMO" if "verified" in ev else "Ожидается"],
+                ["Соседние датчики", "А — сухой · Б — нет данных"],
+            ]
+        if "motion-01" in ev and "motion-01" not in state["evidence"]:
+            elapsed = ev["motion-01"]["at"] - ev["door-01"]["at"]
+            facts.insert(2, ["Отдельное событие",
+                             f"Движение через {elapsed} с за пределами окна {WINDOW} с. "
+                             "Основание P2 — только дверь."])
         if "false" in ev:
             facts.append(["Ложная тревога", ev["false"]["description"] + ". Порог не изменён."])
         if state["details"]:
