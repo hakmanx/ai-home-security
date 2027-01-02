@@ -113,10 +113,10 @@ class Store:
         self.sessions[sid] = now + 3600
         return sid
 
-    def audit(self, db, trace, action, result, actor=None):
+    def audit(self, db, trace, action, result, actor=None, rule=None):
         db.execute("INSERT INTO audit VALUES(NULL,?,?,?,?,?,?,?)",
                    (utc(), actor or META["role"], action, MODULE + "/demo", result,
-                    META["rule"], trace))
+                    rule or META["rule"], trace))
 
     def dispatch(self, method, path, headers, body, trace):
         sid = headers.get("X-Session", "")
@@ -212,7 +212,13 @@ class Store:
             outbox.enqueue(db, MODULE, row["id"], row["rev"] + 1)
         # Never log submitted answers, untrusted text, session values or prompts.
         opname = "attempt" if action.startswith("answer_") else action
-        self.audit(db, trace, opname, "ok")
+        rule = None
+        if action == "late_motion":
+            rule = "Д3 · 45 с вне окна 30 с · движение отдельно, дверь P2"
+        elif "water-01" in state["events"] and action in {"water", "ack", "normal", "verify", "close"}:
+            rule = "Д2 · " + domain.view(state)["heading"] + " · " + (
+                "датчик сухой" if "normal" in state["events"] else "датчик активен")
+        self.audit(db, trace, opname, "ok", rule=rule)
         retention.derivatives(db, domain.view(state))
         response = self.snapshot(db)
         db.execute("INSERT INTO ledger VALUES(?,?,?,?)",

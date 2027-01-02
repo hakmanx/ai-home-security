@@ -20,3 +20,7 @@ retry-demo:
 	@$(PYTHON) run.py retry
 test-a06:
 	@$(PYTHON) -m unittest -v test_outbox
+
+.PHONY: test-home
+test-home:
+	@$(PYTHON) -m unittest -v test_home test_domain.HomePanelTests.test_window_boundaries_and_conflict test_domain.HomePanelTests.test_h03_motion_recorded_separately
