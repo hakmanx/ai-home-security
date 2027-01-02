@@ -90,3 +90,9 @@ select{display:block;margin:6px 0 12px;width:100%}
 #delivery{margin-top:20px}
 #delivery button,#deliveries article{margin:10px 0}
 #deliveries code{overflow-wrap:anywhere}
+.raster{display:grid;grid-template-columns:repeat(8,1fr);width:min(100%,256px);gap:2px}
+.raster span{aspect-ratio:1;background:#111b2a}
+.raster .tone0{background:#fce5cd}
+.raster .tone1{background:#ffbf88}
+.raster .tone2{background:#dc8859}
+.raster .tone3{background:#ae5425}

@@ -28,3 +28,7 @@ test-home:
 .PHONY: test-mqtt
 test-mqtt:
 	@$(PYTHON) -m unittest -v test_mqtt
+
+.PHONY: test-mask
+test-mask:
+	@$(PYTHON) -m unittest -v test_mask

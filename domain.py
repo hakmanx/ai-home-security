@@ -126,13 +126,47 @@ def _wait(state):
     state["note"] = "Проверьте время и получателей попыток в событиях."
 
 
+# H04. A fixed synthetic 8 × 4 raster. No image input or external destination.
+_FRAME = ("00112233", "01456723", "12765430", "33221100")
+
+
+def _mask(frame):
+    return tuple(row[:2] + "####" + row[6:] if y in (1, 2) else row
+                 for y, row in enumerate(frame))
+
+
+def _preview(processor):
+    """Only a verified derivative may cross into the persistent DEMO state."""
+    if processor is None:
+        return None
+    try:
+        rows = processor(_FRAME)
+        if not isinstance(rows, tuple) or len(rows) != 4:
+            return None
+        for y, row in enumerate(rows):
+            if not isinstance(row, str) or len(row) != 8:
+                return None
+            for x, value in enumerate(row):
+                if value != ("#" if 1 <= y <= 2 and 2 <= x <= 5 else _FRAME[y][x]):
+                    return None
+        return "\n".join(rows)
+    except Exception:
+        # An error may contain unmasked pixels. Never record it or reuse the last preview.
+        return None
+
+
 def _actions(state):
     ev = state["events"]
     network = ("offline", "Имитировать обрыв связи") if state["online"] else ("restore", "Вернуть связь")
+    if "preview" in state:
+        if state["preview"] is None:
+            return [("mask_test", "Вернуть маску и проверить")]
+        return [("mask_off", "Отключить маску и проверить")]
     if not ev:
         return [
             ("start", "Проверить доставку"), ("water", "Протечка воды"),
             ("mqtt_live", "Сигнал двери MQTT"), network, ("smoke", "Дым при обслуживании"),
+            ("mask_test", "Проверить маску кадра"),
         ]
     if state["details"]:
         actions = [("back", "К инциденту")]
@@ -178,6 +212,8 @@ def apply(state, action):
     state["note"] = ""
     if action in ("start", "smoke", "water"):
         _receive(state, {"start": "door-01", "smoke": "smoke-01", "water": "water-01"}[action], 0)
+    elif action in ("mask_test", "mask_off"):
+        state["preview"] = _preview(_mask if action == "mask_test" else None)
     elif action in ("mqtt_live", "mqtt_replay"):
         replay = action == "mqtt_replay"
         mqtt_door(state, MQTT_TOPIC, "contact-01", 0, 3600 if replay else 0, replay)
@@ -251,7 +287,19 @@ def view(state):
         ["Интернет", "На связи" if state["online"] else "Нет сети"],
         ["В очереди", str(queued)],
     ]
-    if not ev:
+    if "preview" in state:
+        preview = state["preview"]
+        heading = "Исключённая зона скрыта" if preview else "Отправка кадра запрещена"
+        summary = ("Восемь центральных ячеек закрыты маской. Кадр доступен только на стенде."
+                   if preview else "Маска отключена или не прошла проверку. Новый кадр отброшен.")
+        facts = [
+            ["Маска v1", "Проверена · 8 из 32 ячеек скрыты" if preview else "Недоступна · кадра нет"],
+            ["Передача кадра", "Выключена по умолчанию" if preview else "Заблокирована до обработки"],
+            ["Источник", "Синтетический растр 8 × 4 без аудио"],
+        ]
+        if preview:
+            facts.insert(0, ["Локальный кадр", preview])
+    elif not ev:
         heading = "Дверь, движение и вода"
         summary = "Выберите проверку двери с движением, протечку или дым. Все сигналы вымышлены."
         facts = [
@@ -314,5 +362,5 @@ def view(state):
     return {
         "heading": heading, "summary": summary, "stats": stats, "facts": facts,
         "actions": [list(pair) for pair in _actions(state)],
-        "evidence": list(state["evidence"]) or ["demo-d3"],
+        "evidence": list(state["evidence"]) or ["mask-v1" if "preview" in state else "demo-d3"],
     }
